@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRUD Produk - VentiotaShop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+
+  <script>
+    // === Firebase Config (sesuaikan kalau perlu) ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyAEQk7Lv5Aja_sg4DaAYWzdU1sFcMLtZA0",
+      authDomain: "webjualkartu.firebaseapp.com",
+      projectId: "webjualkartu",
+      storageBucket: "webjualkartu.appspot.com",
+      messagingSenderId: "826498072947",
+      appId: "1:826498072947:web:2d6a09024abf28b882c506",
+      measurementId: "G-6WQVF56DY5",
+    };
+
+    // Init
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    // Redirect jika belum login (cek sebelum render heavy work)
+    auth.onAuthStateChanged((user) => {
+      if (!user) {
+        // kalau belum login, kembali ke login
+        window.location.href = 'login.html';
+      } else {
+        // tampilkan email + uid di header
+        const span = document.getElementById('user-email');
+        if (span) span.innerText = `${user.email} (${user.uid})`;
+        // kita bisa inisialisasi data listener di sini kalau mau, tapi file
+        // juga sudah men-attach onSnapshot di bawah sehingga tidak wajib.
+      }
+    });
+  </script>
+</head>
+<body class="bg-gray-100">
+  <!-- Header -->
+  <header class="bg-blue-600 text-white py-4 shadow-md sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 flex items-center justify-between">
+      <h1 class="text-2xl font-bold">Admin CRUD</h1>
+      <div class="flex items-center gap-3">
+        <span id="user-email" class="text-sm opacity-90"></span>
+        <button onclick="logout()" class="bg-red-500 px-3 py-1 rounded-lg hover:bg-red-600 text-sm">Logout</button>
+      </div>
+    </div>
+  </header>
+  
+  <div class="flex justify-center mt-6 space-x-4">
+  <!-- Filter ID Box -->
+  <select id="filterBox" class="px-3 py-2 border rounded-lg">
+    <option value="">Semua Box</option>
+    <option value="SV1A">SV1A</option>
+    <option value="SV2A">SV2A</option>
+    <option value="SV3A">SV3A</option>
+  </select>
+
+  <!-- Filter Rarity -->
+  <select id="filterRarity" class="px-3 py-2 border rounded-lg">
+    <option value="">Semua Rarity</option>
+    <option value="Common">Common</option>
+    <option value="Rare">Rare</option>
+    <option value="Legendary">Legendary</option>
+  </select>
+</div>
+
+
+  <!-- Form Tambah / Edit Produk -->
+  <section class="mx-auto px-2 mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-7xl">
+    <div class="lg:col-span-1 bg-white shadow-lg rounded-2xl p-6">
+      <h2 id="formTitle" class="text-xl font-bold mb-4">Tambah Produk Baru</h2>
+      <form id="produkForm" class="space-y-3">
+        <input type="hidden" id="docId" />
+
+        <label class="block">
+          <span class="text-sm text-gray-600">Box (id-box)</span>
+          <input id="idbox" type="text" required placeholder="" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <label class="block">
+          <span class="text-sm text-gray-600">ID Kartu (id-kartu)</span>
+          <input id="idkartu" type="number" min="0" required placeholder="" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <label class="block">
+          <span class="text-sm text-gray-600">Nama Kartu (nm-kartu)</span>
+          <input id="nama" type="text" required placeholder="" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <label class="block">
+          <span class="text-sm text-gray-600">Rarity (rarity)</span>
+          <input id="rarity" type="text" required placeholder="" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <label class="block">
+          <span class="text-sm text-gray-600">Harga (hrg-kartu)</span>
+          <input id="harga" type="number" min="0" required placeholder="" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <label class="block">
+          <span class="text-sm text-gray-600">URL Gambar (gmb-kartu)</span>
+          <input id="gambar" type="url" required placeholder="https://.../image.jpg" class="mt-1 w-full p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+
+        <div class="flex gap-2">
+          <button id="btnSimpan" type="submit" class="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition disabled:opacity-50">Simpan</button>
+          <button id="btnBatal" type="button" class="px-4 py-2 rounded-lg border hover:bg-gray-50">Batal</button>
+        </div>
+
+        <p id="formMsg" class="text-sm mt-2 text-gray-500"></p>
+      </form>
+    </div>
+
+    <!-- Daftar Produk -->
+    <div class="lg:col-span-2">
+      <div class="mb-3 bg-blue-200 py-2 px-3 flex items-center justify-between">
+        <h2 class="text-xl font-bold">Daftar Produk</h2>
+        <div class="text-sm text-gray-500" id="countInfo"></div>
+      </div>
+
+      <div id="produkList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+    </div>
+  </section>
+
+  <script>
+    // Elements
+    const produkForm = document.getElementById('produkForm');
+    const produkList = document.getElementById('produkList');
+    const docIdField = document.getElementById('docId');
+    const formTitle = document.getElementById('formTitle');
+    const formMsg = document.getElementById('formMsg');
+    const btnSimpan = document.getElementById('btnSimpan');
+    const btnBatal = document.getElementById('btnBatal');
+    const countInfo = document.getElementById('countInfo');
+
+    // Helpers
+    function fmtHarga(n) {
+      const num = typeof n === 'number' ? n : parseInt(n || '0', 10);
+      return num.toLocaleString('id-ID');
+    }
+
+    function setFormLoading(loading) {
+      btnSimpan.disabled = loading;
+      formMsg.textContent = loading ? 'Menyimpan…' : '';
+    }
+
+    function resetForm() {
+      produkForm.reset();
+      docIdField.value = '';
+      formTitle.textContent = 'Tambah Produk Baru';
+      formMsg.textContent = '';
+    }
+
+    btnBatal.addEventListener('click', resetForm);
+
+    // CREATE / UPDATE
+    produkForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFormLoading(true);
+
+      try {
+        const docId = docIdField.value.trim();
+        const idbox = document.getElementById('idbox').value.trim();
+        const nama = document.getElementById('nama').value.trim();
+        const rarity = document.getElementById('rarity').value.trim();
+        const harga = parseInt(document.getElementById('harga').value, 10);
+        const gambar = document.getElementById('gambar').value.trim();
+        const idkartu = parseInt(document.getElementById('idkartu').value, 10);
+
+        if (!nama || !idbox || !rarity || !gambar || isNaN(harga) || isNaN(idkartu)) {
+          throw new Error('Mohon isi semua field dengan benar.');
+        }
+
+        const payload = {
+          'nm-kartu': nama,
+          'id-box': idbox,
+          'rarity': rarity,
+          'hrg-kartu': harga,
+          'gmb-kartu': gambar,
+          'id-kartu': idkartu,
+        };
+
+        if (docId) {
+          await db.collection('datakartu').doc(docId).set(payload, { merge: true });
+          formMsg.textContent = 'Produk diperbarui.';
+        } else {
+          await db.collection('datakartu').add(payload);
+          formMsg.textContent = 'Produk ditambahkan.';
+        }
+
+        resetForm();
+      } catch (err) {
+        console.error(err);
+        formMsg.textContent = 'Gagal menyimpan: ' + err.message;
+      } finally {
+        setFormLoading(false);
+      }
+    });
+
+    // READ (Realtime)
+    db.collection('datakartu').orderBy('nm-kartu').onSnapshot((snap) => {
+      produkList.innerHTML = '';
+      countInfo.textContent = `${snap.size} item`;
+
+      snap.forEach((doc) => {
+        const d = doc.data();
+        const img = d['gmb-kartu'] || 'https://via.placeholder.com/600x400?text=No+Image';
+        const nama = d['nm-kartu'] || '-';
+        const idbox = d['id-box'] || '-';
+        const rarity = d['rarity'] || '-';
+        const harga = fmtHarga(d['hrg-kartu']);
+        const idkartu = d['id-kartu'] ?? '';
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl shadow-md overflow-hidden hover:scale-105 transition transform';
+        card.innerHTML = `
+          <div class="px-3 pt-3">
+            <img src="${img}" alt="${nama}" class="w-full h-60 object-cover rounded-xl">
+          </div>
+          <div class="p-4">
+            <h3 class="text-lg font-semibold text-gray-700 line-clamp-2">${nama}</h3>
+            <p class="text-sm text-gray-400 mb-1">${idkartu}</p>
+            <p class="text-sm text-gray-500 mb-1">${idbox} | ${rarity}</p>
+                        <p class="text-orange-500 font-bold mb-3">Rp ${harga}</p>
+            <div class="flex gap-2">
+              <button data-id="${doc.id}" class="btn-edit flex-1 bg-yellow-500 text-white px-3 py-2 rounded-xl hover:bg-yellow-600">Edit</button>
+              <button data-id="${doc.id}" class="btn-hapus flex-1 bg-red-600 text-white px-3 py-2 rounded-xl hover:bg-red-700">Hapus</button>
+            </div>
+          </div>
+        `;
+
+        produkList.appendChild(card);
+      });
+    }, (err) => {
+      console.error('onSnapshot error:', err);
+    });
+
+    // EDIT / DELETE handlers
+    produkList.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.btn-edit');
+      const delBtn = e.target.closest('.btn-hapus');
+
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-id');
+        try {
+          const doc = await db.collection('datakartu').doc(id).get();
+          if (!doc.exists) return alert('Dokumen tidak ditemukan.');
+          const d = doc.data();
+
+          document.getElementById('nama').value = d['nm-kartu'] || '';
+          document.getElementById('idbox').value = d['id-box'] || '';
+          document.getElementById('rarity').value = d['rarity'] || '';
+          document.getElementById('harga').value = d['hrg-kartu'] || '';
+          document.getElementById('gambar').value = d['gmb-kartu'] || '';
+          document.getElementById('idkartu').value = d['id-kartu'] || '';
+          docIdField.value = id;
+          formTitle.textContent = 'Edit Produk';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          console.error(err);
+          alert('Gagal load data untuk edit.');
+        }
+      }
+
+      if (delBtn) {
+        const id = delBtn.getAttribute('data-id');
+        if (!confirm('Yakin ingin menghapus produk ini?')) return;
+        try {
+          await db.collection('datakartu').doc(id).delete();
+        } catch (err) {
+          console.error(err);
+          alert('Gagal menghapus.');
+        }
+      }
+    });
+
+    // tampilkan email + UID di header & logout
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        document.getElementById('user-email').innerText = `${user.email} (${user.uid})`;
+      }
+    });
+
+    function logout() {
+      auth.signOut().then(() => {
+        window.location.href = 'login.html';
+      });
+    }
+  </script>
+</body>
+</html>
